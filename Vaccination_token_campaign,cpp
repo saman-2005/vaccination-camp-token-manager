@@ -1,350 +1,663 @@
+
 #include <iostream>
 #include <fstream>
 #include <cstring>
 #include <limits>
+#include <cstdio>
+#include <vector>
 using namespace std;
 
+// Keep this structure unchanged from CA2.
 struct FileRecord {
     int tokennumber;
     char name[50];
     int age;
     char vaccine[30];
 };
+
 class vaccination {
-private:
+protected:
     int tokennumber;
     char name[50];
     int age;
     char vaccine[30];
+
     static int totalRecords;
 
+    static void copyText(char destination[],
+                         const char source[], int size) {
+        strncpy(destination, source, size - 1);
+        destination[size - 1] = '\0';
+    }
+
 public:
-    // Default Constructor
+
     vaccination() {
         tokennumber = 0;
         age = 0;
         strcpy(name, "");
         strcpy(vaccine, "");
     }
-    // Parameterized Constructor
+
     vaccination(int t, const char n[], int a, const char v[]) {
         tokennumber = t;
         age = a;
-        strncpy(name, n, 49);
-        name[49] = '\0';
-        strncpy(vaccine, v, 29);
-        vaccine[29] = '\0';
+        copyText(name, n, 50);
+        copyText(vaccine, v, 30);
     }
-    // Copy Constructor
+
     vaccination(const vaccination &obj) {
         tokennumber = obj.tokennumber;
         age = obj.age;
-        strcpy(name, obj.name);
-        strcpy(vaccine, obj.vaccine);
+        copyText(name, obj.name, 50);
+        copyText(vaccine, obj.vaccine, 30);
     }
-    // Destructor
-    ~vaccination() {
-    }
-    // Convert object into file record
-    FileRecord getFileRecord() const {
-        FileRecord record;
-        record.tokennumber = tokennumber;
-        record.age = age;
-        strcpy(record.name, name);
-        strcpy(record.vaccine, vaccine);
-        return record;
-    }
-    // Load file record into object
-    void setFileRecord(FileRecord record) {
+
+    // Load an existing CA2 record.
+    vaccination(const FileRecord &record) {
         tokennumber = record.tokennumber;
         age = record.age;
-        strcpy(name, record.name);
-        strcpy(vaccine, record.vaccine);
+        copyText(name, record.name, 50);
+        copyText(vaccine, record.vaccine, 30);
     }
+
+    virtual ~vaccination() {}
+
+    // Type conversion: object to FileRecord.
+    operator FileRecord() const {
+        FileRecord record;
+
+        record.tokennumber = tokennumber;
+        record.age = age;
+
+        copyText(record.name, name, 50);
+        copyText(record.vaccine, vaccine, 30);
+
+        return record;
+    }
+
     int getToken() const {
         return tokennumber;
     }
-    void display() const {
-        cout << "\nToken Number: " << tokennumber;
-        cout << "\nName: " << name;
-        cout << "\nAge: " << age;
-        cout << "\nVaccine: " << vaccine << endl;
+
+    int getAge() const {
+        return age;
     }
+
+    // Virtual function.
+    virtual void displayDetails(ostream &out) const {
+        out << "\nToken Number: " << tokennumber
+            << "\nName: " << name
+            << "\nAge: " << age
+            << "\nVaccine: " << vaccine;
+    }
+
     static void increaseTotal() {
         totalRecords++;
+    }
+
+    static void decreaseTotal() {
+        if (totalRecords > 0)
+            totalRecords--;
+    }
+
+    static void setTotal(int value) {
+        totalRecords = value;
     }
 
     static int getTotal() {
         return totalRecords;
     }
+
+    // Comparison operators.
+    bool operator==(const vaccination &other) const {
+        return tokennumber == other.tokennumber;
+    }
+
+    bool operator<(const vaccination &other) const {
+        return tokennumber < other.tokennumber;
+    }
+
+    bool operator!=(const vaccination &other) const {
+        return !(*this == other);
+    }
+
+    // Input and output operator declarations.
+    friend istream& operator>>(istream &in, vaccination &obj);
+    friend ostream& operator<<(ostream &out, const vaccination &obj);
 };
 
+// Initialize static data member.
 int vaccination::totalRecords = 0;
-// Search Token using seekg()
-bool searchToken(int token) {
-    fstream file("tokens.dat", ios::in | ios::binary);
 
-    if (!file) {
-        cout << "\nFile not found!";
-        return false;
+
+// Input operator.
+istream& operator>>(istream &in, vaccination &obj) {
+
+    cout << "Enter Token Number: ";
+    in >> obj.tokennumber;
+
+    cout << "Enter Name: ";
+    in >> ws;
+    in.getline(obj.name, 50);
+
+    cout << "Enter Age: ";
+    in >> obj.age;
+
+    cout << "Enter Vaccine Name: ";
+    in >> ws;
+    in.getline(obj.vaccine, 30);
+
+    return in;
+}
+
+
+// Output operator.
+ostream& operator<<(ostream &out, const vaccination &obj) {
+
+    obj.displayDetails(out);
+
+    return out;
+}
+
+
+// Derived class for children.
+class ChildVaccination : public vaccination {
+
+public:
+
+    ChildVaccination() : vaccination() {}
+
+    ChildVaccination(const vaccination &obj)
+        : vaccination(obj) {}
+
+    ChildVaccination(int t, const char n[],
+                     int a, const char v[])
+        : vaccination(t, n, a, v) {}
+
+    void displayDetails(ostream &out) const override {
+
+        out << "\n--- CHILD VACCINATION DETAILS ---";
+
+        vaccination::displayDetails(out);
+
+        out << "\nCategory: Child";
     }
-    FileRecord record;
-    int index = 0;
-    while (true) {
-        file.seekg(index * sizeof(FileRecord), ios::beg);
+};
 
-        if (!file.read((char*)&record, sizeof(record))) {
-            break;
-        }
+
+// Derived class for adults.
+class AdultVaccination : public vaccination {
+
+public:
+
+    AdultVaccination() : vaccination() {}
+
+    AdultVaccination(const vaccination &obj)
+        : vaccination(obj) {}
+
+    AdultVaccination(int t, const char n[],
+                     int a, const char v[])
+        : vaccination(t, n, a, v) {}
+
+    void displayDetails(ostream &out) const override {
+
+        out << "\n--- ADULT VACCINATION DETAILS ---";
+
+        vaccination::displayDetails(out);
+
+        out << "\nCategory: Adult";
+    }
+};
+
+
+// Check whether a token already exists.
+bool tokenExists(int token) {
+
+    ifstream file("tokens.dat", ios::binary);
+
+    FileRecord record;
+
+    while (file.read((char*)&record, sizeof(record))) {
+
         if (record.tokennumber == token) {
-            vaccination obj;
-            obj.setFileRecord(record);
-            cout << "\nRecord Found!";
-            obj.display();
             file.close();
             return true;
         }
-        index++;
     }
+
     file.close();
-    cout << "\nToken Not Found!";
     return false;
 }
-// Add New Token
-void addToken() {
-    int token, age;
-    char name[50], vaccine[30];
 
-    cout << "\nEnter Token Number: ";
-    cin >> token;
 
-    if (cin.fail()) {
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        cout << "\nInvalid Token Number!";
-        return;
-    }
+// Count records in the binary file.
+void countRecords() {
 
-    if (token <= 0) {
-        cout << "\nInvalid Token Number!";
-        return;
-    }
+    ifstream file("tokens.dat", ios::binary);
 
-    // Check Duplicate Token
-    fstream check("tokens.dat", ios::in | ios::binary);
     FileRecord record;
-    bool duplicate = false;
-    if (check) {
-        while (check.read((char*)&record, sizeof(record))) {
-            if (record.tokennumber == token) {
-                duplicate = true;
-                break;
-            }
-        }
-    }
-    check.close();
+    int count = 0;
 
-    if (duplicate) {
-        cout << "\nDuplicate Token Number!";
-        return;
+    while (file.read((char*)&record, sizeof(record))) {
+        count++;
     }
 
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    file.close();
 
-    cout << "Enter Beneficiary Name: ";
-    cin.getline(name, 50);
+    vaccination::setTotal(count);
+}
 
-    cout << "Enter Age: ";
-    cin >> age;
 
-    if (cin.fail()) {
+// Add vaccination record.
+void addRecord() {
+
+    vaccination input;
+
+    cout << "\n--- ADD VACCINATION RECORD ---\n";
+
+    cin >> input;
+
+    if (!cin) {
+        cout << "Invalid input!\n";
         cin.clear();
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        cout << "\nInvalid Age!";
         return;
     }
 
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    cout << "Enter Vaccine Name: ";
-    cin.getline(vaccine, 30);
-
-    if (age <= 0 || strlen(name) == 0 || strlen(vaccine) == 0) {
-        cout << "\nInvalid Details!";
+    if (input.getToken() <= 0 || input.getAge() <= 0) {
+        cout << "Token number and age must be positive.\n";
         return;
     }
-    vaccination obj(token, name, age, vaccine);
-    vaccination copyObj(obj);
-    FileRecord newRecord = copyObj.getFileRecord();
 
-    // Write Binary Record
-    fstream file("tokens.dat", ios::out | ios::app | ios::binary);
+    if (tokenExists(input.getToken())) {
+        cout << "Token already exists!\n";
+        return;
+    }
+
+    // Dynamic object creation.
+    vaccination *ptr;
+
+    if (input.getAge() < 18) {
+        ptr = new ChildVaccination(input);
+    }
+    else {
+        ptr = new AdultVaccination(input);
+    }
+
+    // Convert object into FileRecord.
+    FileRecord record = *ptr;
+
+    ofstream file("tokens.dat",
+                  ios::binary | ios::app);
+
     if (!file) {
-        cout << "\nUnable to open file!";
+        cout << "Unable to open file!\n";
+        delete ptr;
         return;
     }
-    file.write((char*)&newRecord, sizeof(newRecord));
+
+    file.write((char*)&record, sizeof(record));
+
     file.close();
 
     vaccination::increaseTotal();
-    cout << "\nToken Registered Successfully!";
+
+    cout << "\nRecord added successfully!\n";
+    cout << *ptr << endl;
+
+    // Dynamic memory release.
+    delete ptr;
 }
 
-// View All Tokens
-void viewTokens() {
-    fstream file("tokens.dat", ios::in | ios::binary);
+
+// View all records.
+void viewRecords() {
+
+    ifstream file("tokens.dat", ios::binary);
+
+    FileRecord record;
 
     if (!file) {
-        cout << "\nNo Records Found!";
+        cout << "\nNo records found.\n";
         return;
     }
-    FileRecord record;
+
+    cout << "\n--- ALL VACCINATION RECORDS ---\n";
+
     int count = 0;
-    cout << "\n===== VACCINATION RECORDS =====\n";
 
     while (file.read((char*)&record, sizeof(record))) {
-        vaccination obj;
-        obj.setFileRecord(record);
-        obj.display();
-        count++;
-    }
-    cout << "\nTotal Records: " << count;
-    file.close();
-}
 
-// Update Token using seekp()
-void updateToken() {
-    int token;
-    cout << "\nEnter Token Number to Update: ";
-    cin >> token;
+        // Convert FileRecord into vaccination object.
+        vaccination input(record);
 
-    if (cin.fail()) {
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        cout << "\nInvalid Token Number!";
-        return;
-    }
+        vaccination *ptr;
 
-    fstream file("tokens.dat", ios::in | ios::out | ios::binary);
-
-    if (!file) {
-        cout << "\nFile Not Found!";
-        return;
-    }
-
-    FileRecord record;
-    int index = 0;
-    bool found = false;
-    while (true) {
-        file.seekg(index * sizeof(FileRecord), ios::beg);
-
-        if (!file.read((char*)&record, sizeof(record))) {
-            break;
+        if (input.getAge() < 18) {
+            ptr = new ChildVaccination(input);
+        }
+        else {
+            ptr = new AdultVaccination(input);
         }
 
-        if (record.tokennumber == token) {
+        cout << "\n" << *ptr << endl;
+
+        delete ptr;
+
+        count++;
+    }
+
+    file.close();
+
+    if (count == 0) {
+        cout << "No records available.\n";
+    }
+
+    cout << "\nTotal Records: " << count << endl;
+}
+
+
+// Search record using token number.
+void searchRecord() {
+
+    int token;
+
+    cout << "\nEnter Token Number to Search: ";
+    cin >> token;
+
+    if (!cin) {
+        cout << "Invalid input!\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        return;
+    }
+
+    ifstream file("tokens.dat", ios::binary);
+
+    FileRecord record;
+
+    bool found = false;
+
+    while (file.read((char*)&record, sizeof(record))) {
+
+        vaccination current(record);
+
+        if (current.getToken() == token) {
+
+            vaccination *ptr;
+
+            if (current.getAge() < 18) {
+                ptr = new ChildVaccination(current);
+            }
+            else {
+                ptr = new AdultVaccination(current);
+            }
+
+            cout << "\nRecord Found!\n";
+            cout << *ptr << endl;
+
+            delete ptr;
+
             found = true;
             break;
         }
-
-        index++;
     }
-    if (!found) {
-        cout << "\nToken Not Found!";
-        file.close();
-        return;
-    }
-    char name[50], vaccine[30];
-    int age;
 
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-    cout << "Enter Updated Name: ";
-    cin.getline(name, 50);
-
-    cout << "Enter Updated Age: ";
-    cin >> age;
-
-    if (cin.fail()) {
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        cout << "\nInvalid Age!";
-        file.close();
-        return;
-    }
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-    cout << "Enter Updated Vaccine: ";
-    cin.getline(vaccine, 30);
-    if (age <= 0 || strlen(name) == 0 || strlen(vaccine) == 0) {
-        cout << "\nInvalid Details!";
-        file.close();
-        return;
-    }
-    vaccination obj(token, name, age, vaccine);
-    FileRecord updatedRecord = obj.getFileRecord();
-
-    // Move Output Pointer using seekp()
-    file.seekp(index * sizeof(FileRecord), ios::beg);
-    file.write((char*)&updatedRecord, sizeof(updatedRecord));
     file.close();
-    cout << "\nRecord Updated Successfully!";
+
+    if (!found) {
+        cout << "\nRecord not found!\n";
+    }
 }
 
-// Main Function
+
+// Update an existing record.
+void updateRecord() {
+
+    int token;
+
+    cout << "\nEnter Token Number to Update: ";
+    cin >> token;
+
+    if (!cin) {
+        cout << "Invalid input!\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        return;
+    }
+
+    fstream file("tokens.dat",
+                 ios::binary | ios::in | ios::out);
+
+    if (!file) {
+        cout << "Unable to open file!\n";
+        return;
+    }
+
+    FileRecord record;
+    bool found = false;
+
+    while (file.read((char*)&record, sizeof(record))) {
+
+        if (record.tokennumber == token) {
+
+            found = true;
+
+            vaccination oldRecord(record);
+
+            cout << "\nExisting Record:\n";
+            cout << oldRecord << endl;
+
+            char choice;
+
+            cout << "\nDo you want to update this record? (Y/N): ";
+            cin >> choice;
+
+            if (choice != 'Y' && choice != 'y') {
+                cout << "Update cancelled.\n";
+                file.close();
+                return;
+            }
+
+            vaccination updated;
+
+            cout << "\nEnter New Details:\n";
+            cin >> updated;
+
+            if (!cin) {
+                cout << "Invalid input. Update cancelled.\n";
+                cin.clear();
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                file.close();
+                return;
+            }
+
+            if (updated.getToken() <= 0 || updated.getAge() <= 0) {
+                cout << "Token number and age must be positive.\n";
+                file.close();
+                return;
+            }
+
+            // Prevent duplicate token numbers.
+            if (updated.getToken() != token &&
+                tokenExists(updated.getToken())) {
+
+                cout << "New token number already exists!\n";
+                file.close();
+                return;
+            }
+
+            FileRecord newRecord = updated;
+
+            // Move write pointer to the current record.
+            streampos position =
+                file.tellg() - static_cast<streamoff>(sizeof(record));
+
+            file.clear();
+            file.seekp(position);
+
+            file.write((char*)&newRecord, sizeof(newRecord));
+
+            cout << "\nRecord updated successfully!\n";
+
+            break;
+        }
+    }
+
+    if (!found) {
+        cout << "\nRecord not found!\n";
+    }
+
+    file.close();
+}
+
+
+// Delete an existing record.
+void deleteRecord() {
+
+    int token;
+
+    cout << "\nEnter Token Number to Delete: ";
+    cin >> token;
+
+    if (!cin) {
+        cout << "Invalid input!\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        return;
+    }
+
+    ifstream file("tokens.dat", ios::binary);
+
+    if (!file) {
+        cout << "Unable to open file!\n";
+        return;
+    }
+
+    vector<FileRecord> records;
+
+    FileRecord record;
+
+    bool found = false;
+
+    while (file.read((char*)&record, sizeof(record))) {
+
+        if (record.tokennumber == token) {
+            found = true;
+        }
+        else {
+            records.push_back(record);
+        }
+    }
+
+    file.close();
+
+    if (!found) {
+        cout << "\nRecord not found!\n";
+        return;
+    }
+
+    char choice;
+
+    cout << "\nAre you sure you want to delete this record? (Y/N): ";
+    cin >> choice;
+
+    if (choice != 'Y' && choice != 'y') {
+        cout << "Deletion cancelled.\n";
+        return;
+    }
+
+    // Rewrite the file without the selected record.
+    ofstream output("tokens.dat",
+                    ios::binary | ios::trunc);
+
+    if (!output) {
+        cout << "Unable to update file!\n";
+        return;
+    }
+
+    for (size_t i = 0; i < records.size(); i++) {
+        output.write((char*)&records[i], sizeof(FileRecord));
+    }
+
+    output.close();
+
+    vaccination::decreaseTotal();
+
+    cout << "\nRecord deleted successfully!\n";
+}
+
+
+// Main function.
 int main() {
+
+    countRecords();
+
     int choice;
+
     do {
-        cout << "\n\n===== VACCINATION CAMP TOKEN MANAGER =====";
-        cout << "\n1. Add Token";
-        cout << "\n2. View Tokens";
-        cout << "\n3. Search Token";
-        cout << "\n4. Update Token";
-        cout << "\n5. Exit";
-        cout << "\nEnter Choice: ";
+
+        cout << "\n====================================";
+        cout << "\n   VACCINATION CAMP TOKEN MANAGER";
+        cout << "\n====================================";
+
+        cout << "\n1. Add Vaccination Record";
+        cout << "\n2. View All Records";
+        cout << "\n3. Search Record";
+        cout << "\n4. Update Record";
+        cout << "\n5. Delete Record";
+        cout << "\n6. Total Records";
+        cout << "\n7. Exit";
+
+        cout << "\n\nEnter Your Choice: ";
 
         cin >> choice;
 
-        if (cin.fail()) {
+        if (!cin) {
+            cout << "Please enter a valid menu choice.\n";
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "\nInvalid Choice!";
             continue;
         }
+
         switch (choice) {
+
             case 1:
-                addToken();
+                addRecord();
                 break;
 
             case 2:
-                viewTokens();
+                viewRecords();
                 break;
 
-            case 3: {
-                int token;
-                cout << "\nEnter Token Number: ";
-                cin >> token;
-
-                if (cin.fail()) {
-                    cin.clear();
-                    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-                    cout << "\nInvalid Token Number!";
-                    break;
-                }
-
-                searchToken(token);
+            case 3:
+                searchRecord();
                 break;
-            }
 
             case 4:
-                updateToken();
+                updateRecord();
                 break;
 
             case 5:
-                cout << "\nThank You!";
+                deleteRecord();
+                break;
+
+            case 6:
+                countRecords();
+                cout << "\nTotal Records: "
+                     << vaccination::getTotal() << endl;
+                break;
+
+            case 7:
+                cout << "\nThank you for using the system!\n";
                 break;
 
             default:
-                cout << "\nInvalid Choice!";
+                cout << "\nInvalid choice! Try again.\n";
         }
 
-    } while (choice != 5);    
+    } while (choice != 7);
+
+    return 0;
+}
